@@ -1,3 +1,4 @@
+// src/utils/formatDate.ts
 // 날짜 표시 유틸
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -24,4 +25,16 @@ export const formatEventPeriod = (startsAt: string, endsAt: string): string => {
   return formatDay(start) === formatDay(end)
     ? `${head} ~ ${formatTime(end)}`
     : `${head} ~ ${formatDay(end)} ${formatTime(end)}`;
+};
+
+/**
+ * 날짜와 시각 한 줄
+ * @example formatDateTime('2026-11-20T09:00:00Z') // "2026.11.20 (금) 18:00"
+ * @returns 값이 없거나 잘못되면 '-'
+ */
+export const formatDateTime = (iso: string | null): string => {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${formatDay(d)} ${formatTime(d)}`;
 };
