@@ -14,6 +14,12 @@ import { AuthProvider } from './components/host/AuthProvider';
 import { RequireAuth } from './components/host/RequireAuth';
 import { OAuthCallbackPage } from './pages/host/OAuthCallbackPage';
 import { HostEventListPage } from './pages/host/HostEventListPage';
+import { EventCreatePage } from './pages/host/EventCreatePage';
+import { EventDetailPage } from './pages/host/EventDetailPage';
+import { EventEditPage } from './pages/host/EventEditPage';
+import { EventSharePage } from './pages/host/EventSharePage';
+import { MediaReviewPage } from './pages/host/MediaReviewPage';
+import { MediaDetailPage } from './pages/host/MediaDetailPage';
 
 export const App: React.FC = () => {
   return (
@@ -38,8 +44,8 @@ export const App: React.FC = () => {
           <Route path="/event/:eventId/upload" element={<PhotoUploadPage />} />
 
           {/* O-01. 주최자 로그인 */}
-          <Route path="/host/login" element={<HostLoginPage />} />        
-          
+          <Route path="/host/login" element={<HostLoginPage />} />
+
           {/* 주최자 인증 영역: 이 안의 화면만 시작 시 로그인 복구(갱신)를 시도한다 */}
           <Route element={<AuthProvider />}>
             {/* 구글 로그인 후 돌아오는 화면 */}
@@ -49,6 +55,24 @@ export const App: React.FC = () => {
             <Route element={<RequireAuth />}>
               {/* O-02. 내 행사 목록 */}
               <Route path="/host/events" element={<HostEventListPage />} />
+
+              {/* O-03. 행사 생성 */}
+              <Route path="/host/events/new" element={<EventCreatePage />} />
+
+              {/* O-05. 행사 상세 */}
+              <Route path="/host/events/:eventId" element={<EventDetailPage />} />
+
+              {/* O-04. 행사 기본 정보 수정 */}
+              <Route path="/host/events/:eventId/edit" element={<EventEditPage />} />
+
+              {/* O-06. QR 공유 */}
+              <Route path="/host/events/:eventId/share" element={<EventSharePage />} />
+
+              {/* O-07. 사진 검토(갤러리) */}
+              <Route path="/host/events/:eventId/media" element={<MediaReviewPage />} />
+
+              {/* O-08. 미디어 상세 */}
+              <Route path="/host/events/:eventId/media/:mediaId" element={<MediaDetailPage />} />
             </Route>
           </Route>
           
