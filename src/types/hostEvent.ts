@@ -11,7 +11,7 @@ export type HostEventStatusFilter = 'ALL' | HostEventStatus;
 export type HostEventSort = 'LATEST' | 'OLDEST' | 'NAME';
 
 /**
- * 행사 기본 정보 (목록 한 줄 · 상세 조회 응답이 같은 모양)
+ * 행사 기본 정보 (목록 한 줄과 상세 조회 응답 필드가 같아서 하나의 타입 사용)
  * @property startsAt 행사 시작 시각 (ISO8601)
  * @property endsAt 행사 종료 예정 시각 (ISO8601)
  */
