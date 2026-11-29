@@ -17,7 +17,7 @@ import { mockEventApi } from './mock/hostEvents.mock';
 
 /**
  * 내 행사 목록 한 페이지 조회 (GET /api/v1/events)
- * @param query 상태 필터·정렬 (서버가 처리)
+ * @param query 상태 필터와 정렬 (서버가 처리)
  * @param page 0부터 시작하는 페이지 번호
  */
 export const fetchHostEvents = async (
@@ -96,7 +96,7 @@ export const disableEventAccess = async (eventId: number): Promise<void> => {
 
 /**
  * 공유 키 재발급 (POST .../access/rotate) — 열린 행사만 가능
- * - 이전 링크·QR은 더 이상 쓸 수 없다. 이미 들어온 참가자는 그대로 유지된다.
+ * - 이전 링크와 QR은 더 이상 쓸 수 없다. 이미 들어온 참가자는 그대로 유지된다.
  */
 export const rotateEventAccess = async (eventId: number): Promise<EventAccess> => {
   if (USE_MOCK) return mockEventApi.rotate(eventId);

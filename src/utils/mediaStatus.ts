@@ -12,7 +12,7 @@ export const PUBLICATION_LABEL: Record<PublicationStatus, string> = {
   HIDDEN: '숨김',
 };
 
-/** 상태별 Badge 색 (팀 Badge는 open·pending이 강조색, closed·processed가 차분한 색) */
+/** 상태별 Badge 색 (팀 Badge는 open과 pending이 강조색, closed와 processed가 차분한 색) */
 export const PUBLICATION_BADGE: Record<PublicationStatus, StatusType> = {
   PENDING_REVIEW: 'pending',
   APPROVED: 'open',

@@ -13,7 +13,7 @@ import { hostClient } from './hostClient';
 import { mockMediaApi } from './mock/hostMedia.mock';
 
 /**
- * 행사 사진·영상 목록 한 페이지 (GET /api/v1/events/{eventId}/media)
+ * 행사 사진과 영상 목록 한 페이지 (GET /api/v1/events/{eventId}/media)
  * - 업로드가 끝난 것(UPLOADED)만 가져온다. 올리는 중이거나 취소된 건 검토 대상이 아니다.
  */
 export const fetchHostMedia = async (
@@ -36,7 +36,7 @@ export const fetchHostMedia = async (
   return res.data.data;
 };
 
-/** 사진·영상 상세 (GET /api/v1/events/{eventId}/media/{mediaId}) — 원본 열람 주소는 유효기간이 있다. */
+/** 사진과 영상 상세 (GET /api/v1/events/{eventId}/media/{mediaId}) — 원본 열람 주소는 유효기간이 있다. */
 export const fetchHostMediaDetail = async (eventId: number, mediaId: number): Promise<HostMediaDetail> => {
   if (USE_MOCK) return mockMediaApi.get(eventId, mediaId);
   const res = await hostClient.get<ApiResponse<HostMediaDetail>>(`/api/v1/events/${eventId}/media/${mediaId}`);

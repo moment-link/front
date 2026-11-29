@@ -5,8 +5,8 @@ import { AppBar, Icon, IconButton } from '../common';
 /**
  * HostLayout 컴포넌트 Props 인터페이스
  * @property title 상단 앱바 제목
- * @property onBack 있으면 좌측에 뒤로가기(←) 표시 (목록 → 상세 같은 하위 화면)
- * @property onClose 있으면 좌측에 닫기(✕) 표시 (추가·수정 같은 모달형 화면). onBack과 함께 쓰지 않는다.
+ * @property onBack 있으면 좌측에 뒤로가기(<-) 표시 (목록 -> 상세 같은 하위 화면)
+ * @property onClose 있으면 좌측에 닫기(x) 표시 (추가, 수정 같은 모달형 화면). onBack과 함께 쓰지 않는다.
  * @property rightAction 앱바 우측 영역 (예: + 버튼, 프로필)
  * @property footer 하단 고정 버튼 영역 (예: 취소 / 저장)
  */

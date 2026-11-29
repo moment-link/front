@@ -75,7 +75,7 @@ hostClient.interceptors.request.use((config) => {
   return config;
 });
 
-// 응답: 401이면 갱신 → 원래 요청을 딱 1번만 다시 보낸다.
+// 응답: 401이면 갱신 -> 원래 요청을 딱 1번만 다시 보낸다.
 hostClient.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {

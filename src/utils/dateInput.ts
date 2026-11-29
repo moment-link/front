@@ -4,7 +4,7 @@
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /**
- * 서버 시각 → 입력칸 값 ("2026-11-20T18:00", 내 컴퓨터 시간대 기준)
+ * 서버 시각 -> 입력칸 값 ("2026-11-20T18:00", 내 컴퓨터 시간대 기준)
  * @example toDateTimeLocal('2026-11-20T09:00:00Z') // "2026-11-20T18:00" (한국)
  */
 export const toDateTimeLocal = (iso: string): string => {
@@ -14,7 +14,7 @@ export const toDateTimeLocal = (iso: string): string => {
 };
 
 /**
- * 입력칸 값 → 서버 시각(ISO8601, UTC)
+ * 입력칸 값 -> 서버 시각(ISO8601, UTC)
  * @returns 값이 비었거나 잘못되면 null
  */
 export const fromDateTimeLocal = (value: string): string | null => {
