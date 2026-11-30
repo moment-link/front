@@ -19,7 +19,7 @@ const Loading = styled.div`
  * 구글 로그인 후 서버가 돌려보내는 화면 (/oauth/callback)
  * 이 화면은 API를 직접 부르지 않는다. AuthProvider가 시작할 때 이미 세션 복구를 시도하므로,
  * 그 결과(status)만 보고 이동한다. (여기서도 부르면 갱신이 2번 나가 refresh_token 회전과 충돌)
- * 성공 → 행사 목록 / 실패 → 로그인 화면(실패 안내)
+ * 성공 -> 행사 목록 / 실패 -> 로그인 화면(실패 안내)
  */
 export const OAuthCallbackPage: React.FC = () => {
   const { status } = useAuth();

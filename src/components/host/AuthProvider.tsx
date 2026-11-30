@@ -17,7 +17,7 @@ const MOCK_USER: HostUser = {
 
 /**
  * 주최자 인증 상태 제공자
- * 앱이 열릴 때 refresh_token 쿠키로 로그인을 복구한다. (갱신 → 내 정보 조회)
+ * 앱이 열릴 때 refresh_token 쿠키로 로그인을 복구한다. (갱신 -> 내 정보 조회)
  * 이후 API 호출 중 세션이 끊기면 hostClient가 알려주고, 여기서 "로그인 안 됨"으로 바꾼다.
  * 참가자 화면이 이 안에 들어가면 쓸데없이 갱신 요청이 나가므로, 주최자 라우트만 감싼다.
  * @example <Route element={<AuthProvider />}> ...주최자 라우트... </Route>
