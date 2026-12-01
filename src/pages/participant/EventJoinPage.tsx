@@ -33,7 +33,7 @@ const generateRandomNickname = (withSuffix = false) => {
   const randomIndex = Math.floor(Math.random() * RANDOM_NICKNAMES.length);
   const base = RANDOM_NICKNAMES[randomIndex];
   if (!withSuffix) return base;
-  const suffix = Math.floor(100 + Math.random() * 900);
+  const suffix = Math.floor(1000 + Math.random() * 9000);
   return `${base} ${suffix}`;
 };
 
@@ -53,20 +53,13 @@ export const EventJoinPage: React.FC = () => {
   // ==========================================================================
   useEffect(() => {
     const cleanKey = shareKey.trim();
-    const prevKey = sessionStorage.getItem('currentShareKey');
 
-    // 다른 행사 링크로 진입했거나 구버전('김홍익') 캐시가 남아있는 경우 모두 초기화
-    if (
-      prevKey !== cleanKey ||
-      sessionStorage.getItem('currentNickname') === '김홍익' ||
-      localStorage.getItem('participantNickname') === '김홍익'
-    ) {
-      sessionStorage.removeItem('currentSessionId');
-      sessionStorage.removeItem('currentEventId');
-      sessionStorage.removeItem('currentEventName');
-      sessionStorage.removeItem('currentNickname');
-      localStorage.removeItem('participantNickname');
-    }
+    // 입장 화면 진입 시 직전 행사·참가자 캐시가 남지 않도록 스토리지를 전면 초기화합니다.
+    sessionStorage.removeItem('currentSessionId');
+    sessionStorage.removeItem('currentEventId');
+    sessionStorage.removeItem('currentEventName');
+    sessionStorage.removeItem('currentNickname');
+    localStorage.removeItem('participantNickname');
 
     sessionStorage.setItem('currentShareKey', cleanKey);
     setEventInfo(null);
@@ -175,13 +168,18 @@ export const EventJoinPage: React.FC = () => {
         const serverMsg = patchError?.response?.data?.message;
 
         if (!isCustomInput && (status === 409 || status === 400)) {
-          // 랜덤 닉네임이 중복된 경우 숫자 접미사를 붙여 1회 재시도
-          const fallbackRandom = generateRandomNickname(true);
-          try {
-            const retryUpdated = await updateParticipantNickname(targetEventId, fallbackRandom);
-            assignedNickname = retryUpdated.displayName || fallbackRandom;
-          } catch (retryErr) {
-            console.warn('[EventJoinPage] 랜덤 닉네임 재시도 실패:', retryErr);
+          // 랜덤 닉네임이 중복된 경우 4자리 숫자 접미사를 붙여 최대 3회 재시도
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            const fallbackRandom = generateRandomNickname(true);
+            try {
+              const retryUpdated = await updateParticipantNickname(targetEventId, fallbackRandom);
+              assignedNickname = retryUpdated.displayName || fallbackRandom;
+              break;
+            } catch (retryErr) {
+              if (attempt === 2) {
+                console.warn('[EventJoinPage] 랜덤 닉네임 재시도 실패:', retryErr);
+              }
+            }
           }
         } else if (isCustomInput && status === 409) {
           // 동일 행사 내 닉네임 중복(409 Conflict) 안내 후 중단

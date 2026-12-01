@@ -76,25 +76,31 @@ export const PhotoUploadPage: React.FC = () => {
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState<boolean>(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
-  const camera = useCamera();
+  const camera = useCamera(isCameraMode);
   const { queue, isUploading, addToQueue, removeFromQueue, startUpload } = useS3Upload(
     targetEventId
   );
 
-  const handleOpenCamera = async () => {
+  // [촬영] 클릭 시 기기 기본 카메라로 바로 넘기지 않고 항상 자체 촬영 화면(CameraView)을 먼저 실행
+  const handleOpenCamera = () => {
     setIsCameraMode(true);
-    const started = await camera.startCamera();
-    if (!started) {
-      setIsCameraMode(false);
-      nativePhotoInputRef.current?.click();
-    }
   };
 
+  // isCameraMode 상태에 맞춰 자체 카메라 스트림 시작/종료를 단일 경로로 동기화
   useEffect(() => {
-    if (searchParams.get('mode') === 'camera') {
-      void handleOpenCamera();
+    if (isCameraMode) {
+      void camera.startCamera();
+    } else {
+      camera.stopCamera();
     }
-  }, []);
+  }, [isCameraMode, camera.startCamera, camera.stopCamera]);
+
+  // 페이지 이탈(언마운트) 시 하드웨어 카메라 점유 즉시 해제
+  useEffect(() => {
+    return () => {
+      camera.stopCamera();
+    };
+  }, [camera.stopCamera]);
 
   useEffect(() => {
     if (

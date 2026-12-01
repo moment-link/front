@@ -1,10 +1,11 @@
 /**
  * @file EventAlbumPage.tsx
- * @description P-02 참가자 공유 앨범 페이지 (행사명 실시간 동기화 + 무한 루프 포토월 슬라이드 + 정렬 필터 + 상세 모달 좋아요 동기화 + 닉네임 변경)
+ * @description P-02 참가자 공유 앨범 페이지 (행사명 실시간 동기화 + 무한 루프 포토월 슬라이드 + 정렬 필터 + 화면 내 새로고침 + 상세 모달 좋아요 동기화 + 닉네임 변경)
  * @note
  * - 상단 행사명(eventName)은 입장 시 저장된 sessionStorage 및 GET /api/v1/events/access 응답과 동기화되어 입장 화면과 동일한 행사명을 표시합니다.
  * - 상단 실시간 포토월(photowallPhotos)과 하단 3열 그리드(photos) 상태를 분리하여,
  *   정렬 탭(최신순/인기순) 전환 시 상단 포토월이 불필요하게 재로딩되지 않도록 구성했습니다.
+ * - 정렬 탭 우측 새로고침 버튼 클릭 시 전체 페이지 리로드 없이 승인된 사진 목록과 실시간 포토월을 즉시 갱신합니다.
  * - 실시간 포토월은 주최자 공개 승인(APPROVED)된 사진 중 반응 수 상위 최대 5장을 노출합니다.
  * - PhotoDetailModal에서 발생한 좋아요 등록/취소 결과를 받아 목록 및 포토월 상태와 실시간 동기화합니다.
  * - 우측 상단 닉네임 배지 클릭 시 PATCH /api/v1/participant/{eventId}/me 로 닉네임을 변경하고 목록을 갱신합니다.
@@ -12,7 +13,7 @@
 
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import {
   getAlbumPhotos,
   getParticipantMe,
@@ -57,13 +58,14 @@ type ExtendedAlbumPhoto = AlbumPhoto & { likedByMe?: boolean; mediaType?: string
 
 export const EventAlbumPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
+  const targetEventId = eventId || sessionStorage.getItem('currentEventId') || '42';
   const navigate = useNavigate();
 
   // 입장 화면(EventJoinPage)과 동일한 실제 행사명 상태
   const [eventName, setEventName] = useState<string>(() => {
     const savedEventId = sessionStorage.getItem('currentEventId');
     const savedEventName = sessionStorage.getItem('currentEventName');
-    if (savedEventId === eventId && savedEventName) {
+    if (savedEventId === targetEventId && savedEventName) {
       return savedEventName;
     }
     return '공유 앨범';
@@ -76,6 +78,7 @@ export const EventAlbumPage: React.FC = () => {
 
   const [sort, setSort] = useState<'latest' | 'popular'>('latest');
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<ExtendedAlbumPhoto | null>(null);
 
@@ -105,15 +108,15 @@ export const EventAlbumPage: React.FC = () => {
   // 1. 현재 행사명(GET /events/access) 및 내 참가자 프로필(GET /me) 동기화
   // ==========================================================================
   useEffect(() => {
-    if (!eventId || isNaN(Number(eventId))) return;
+    if (!targetEventId || isNaN(Number(targetEventId))) return;
 
     let isMounted = true;
-    const numericEventId = Number(eventId);
+    const numericEventId = Number(targetEventId);
 
     // 같은 SPA 세션 내에서 eventId가 변경된 경우 저장된 행사명 즉시 선반영
     const savedEventId = sessionStorage.getItem('currentEventId');
     const savedEventName = sessionStorage.getItem('currentEventName');
-    if (savedEventId === eventId && savedEventName) {
+    if (savedEventId === targetEventId && savedEventName) {
       setEventName(savedEventName);
     }
 
@@ -145,16 +148,16 @@ export const EventAlbumPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [eventId]);
+  }, [targetEventId]);
 
   // ==========================================================================
   // 2. 상단 실시간 포토월 데이터 독립 조회 (eventId 변경 시에만 실행, 정렬 탭 무관)
   // ==========================================================================
   const fetchPhotowallPhotos = useCallback(async () => {
-    if (!eventId || isNaN(Number(eventId))) return;
+    if (!targetEventId || isNaN(Number(targetEventId))) return;
 
     try {
-      const data = await getAlbumPhotos(Number(eventId), 'popular', 0, 10);
+      const data = await getAlbumPhotos(Number(targetEventId), 'popular', 0, 10);
       const sortedTop = [...((data as ExtendedAlbumPhoto[]) || [])]
         .sort((a, b) => {
           const sumA = Object.values(a.reactions || {}).reduce((acc, cur) => acc + cur, 0);
@@ -166,7 +169,7 @@ export const EventAlbumPage: React.FC = () => {
     } catch (err) {
       console.warn('[EventAlbumPage] 실시간 포토월 조회 경고:', err);
     }
-  }, [eventId]);
+  }, [targetEventId]);
 
   useEffect(() => {
     fetchPhotowallPhotos();
@@ -177,7 +180,7 @@ export const EventAlbumPage: React.FC = () => {
   // ==========================================================================
   const fetchPhotos = useCallback(
     async (showLoader = true) => {
-      if (!eventId || isNaN(Number(eventId))) {
+      if (!targetEventId || isNaN(Number(targetEventId))) {
         setErrorMsg('유효하지 않은 행사 ID입니다.');
         setLoading(false);
         return;
@@ -186,7 +189,7 @@ export const EventAlbumPage: React.FC = () => {
       if (showLoader) setLoading(true);
       setErrorMsg(null);
       try {
-        const data = await getAlbumPhotos(Number(eventId), sort);
+        const data = await getAlbumPhotos(Number(targetEventId), sort);
         setPhotos((data as ExtendedAlbumPhoto[]) || []);
       } catch (err: any) {
         setErrorMsg(
@@ -196,12 +199,29 @@ export const EventAlbumPage: React.FC = () => {
         if (showLoader) setLoading(false);
       }
     },
-    [eventId, sort]
+    [targetEventId, sort]
   );
 
   useEffect(() => {
     fetchPhotos(true);
   }, [fetchPhotos]);
+
+  // ==========================================================================
+  // 3-1. 화면 내 수동 새로고침 핸들러 (페이지 리로드 없이 승인 앨범 및 포토월 최신화)
+  // ==========================================================================
+  const handleManualRefresh = useCallback(async () => {
+    if (isRefreshing || loading) return;
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        fetchPhotos(false),
+        fetchPhotowallPhotos(),
+        new Promise((resolve) => setTimeout(resolve, 350)),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [isRefreshing, loading, fetchPhotos, fetchPhotowallPhotos]);
 
   // ==========================================================================
   // 4. 닉네임 변경 모달 열기 및 서버 저장 핸들러 (PATCH /me)
@@ -214,7 +234,7 @@ export const EventAlbumPage: React.FC = () => {
 
   const handleNicknameSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!eventId || isNaN(Number(eventId)) || isUpdatingNickname) return;
+    if (!targetEventId || isNaN(Number(targetEventId)) || isUpdatingNickname) return;
 
     const trimmed = nicknameInput.trim();
     if (trimmed.length < 2 || trimmed.length > 20) {
@@ -232,7 +252,7 @@ export const EventAlbumPage: React.FC = () => {
     setNicknameError(null);
 
     try {
-      const updated = await updateParticipantNickname(Number(eventId), trimmed);
+      const updated = await updateParticipantNickname(Number(targetEventId), trimmed);
       const nextName = updated.displayName || trimmed;
 
       setCurrentNickname(nextName);
@@ -472,40 +492,84 @@ export const EventAlbumPage: React.FC = () => {
         </SlideTrack>
       </PhotowallViewport>
 
-      {/* 3. 2열 액션 버튼 */}
+      {/* 3. 2열 액션 버튼 (업로드 / 자체 카메라 촬영 뷰파인더 진입) */}
       <ActionButtonGrid>
         <Button
+          type="button"
           $variant="primary"
           $size="large"
-          onClick={() => navigate(`/event/${eventId}/upload`)}
+          onClick={() => navigate(`/event/${targetEventId}/upload`)}
         >
           <Icon icon="ArrowUp" $size={16} />
           <span>업로드</span>
         </Button>
         <Button
+          type="button"
           $variant="secondary"
           $size="large"
-          onClick={() => navigate(`/event/${eventId}/upload?mode=camera`)}
+          onClick={() => navigate(`/event/${targetEventId}/upload?mode=camera`)}
         >
           <Icon icon="Camera" $size={16} />
           <span>촬영</span>
         </Button>
       </ActionButtonGrid>
 
-      {/* 4. 정렬 탭(최신순/인기순) + 우측 Moment 카드 › 링크 */}
+      {/* 4. 정렬 탭(최신순/인기순) + 새로고침 버튼 + 우측 Moment 카드 › 링크 */}
       <FilterRow>
-        <TabBox>
-          <SegmentedTab
-            options={[
-              { key: 'latest', label: '최신순' },
-              { key: 'popular', label: '인기순' },
-            ]}
-            activeKey={sort}
-            onChange={(key) => setSort(key as 'latest' | 'popular')}
-          />
-        </TabBox>
+        <LeftFilterGroup>
+          <TabBox>
+            <SegmentedTab
+              options={[
+                { key: 'latest', label: '최신순' },
+                { key: 'popular', label: '인기순' },
+              ]}
+              activeKey={sort}
+              onChange={(key) => setSort(key as 'latest' | 'popular')}
+            />
+          </TabBox>
 
-        <MomentCardLink onClick={() => navigate(`/event/${eventId}/moments`)}>
+          <RefreshButton
+            type="button"
+            onClick={handleManualRefresh}
+            disabled={isRefreshing || loading}
+            aria-label="승인된 사진 새로고침"
+            title="승인된 사진 새로고침"
+          >
+            <RefreshSvg
+              $spinning={isRefreshing}
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 3.75V7.5H11.25"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M3 14.25V10.5H6.75"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M4.8825 6.75C5.26288 5.67509 5.90935 4.71405 6.76158 3.95658C7.61382 3.19912 8.64403 2.66996 9.756 2.41849C10.868 2.16702 12.0254 2.20144 13.1202 2.51854C14.215 2.83563 15.2114 3.42505 16.0163 4.2315L15 7.5M3 10.5L4.01625 13.7685C4.82112 14.575 5.81748 15.1644 6.91229 15.4815C8.00711 15.7986 9.16455 15.833 10.2765 15.5815C11.3885 15.33 12.4187 14.8009 13.2709 14.0434C14.1232 13.286 14.7696 12.3249 15.15 11.25"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </RefreshSvg>
+          </RefreshButton>
+        </LeftFilterGroup>
+
+        <MomentCardLink
+          type="button"
+          onClick={() => navigate(`/event/${targetEventId}/moments`)}
+        >
           <span>Moment 카드 ›</span>
         </MomentCardLink>
       </FilterRow>
@@ -550,7 +614,7 @@ export const EventAlbumPage: React.FC = () => {
       {/* 7. 사진 상세 모달 (eventId 전달로 상세 조회 및 좋아요 API 활성화) */}
       {selectedPhoto && (
         <PhotoDetailModal
-          eventId={Number(eventId)}
+          eventId={Number(targetEventId)}
           photo={selectedPhoto}
           allowDownload={true}
           onClose={() => setSelectedPhoto(null)}
@@ -780,12 +844,58 @@ const FilterRow = styled.div`
   margin-bottom: 14px;
 `;
 
+const LeftFilterGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+
 const TabBox = styled.div`
   width: 150px;
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: 10px;
   padding: 2px;
   background-color: ${({ theme }) => theme.colors.bg};
+`;
+
+const spin = keyframes`
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+`;
+
+const RefreshButton = styled.button`
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background-color: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text2};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+
+  &:hover:not(:disabled) {
+    border-color: ${({ theme }) => theme.colors.accentLine};
+    color: ${({ theme }) => theme.colors.text};
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
+const RefreshSvg = styled.svg<{ $spinning: boolean }>`
+  width: 16px;
+  height: 16px;
+  animation: ${({ $spinning }) => ($spinning ? spin : 'none')} 0.7s linear infinite;
 `;
 
 const MomentCardLink = styled.button`

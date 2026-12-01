@@ -5,7 +5,7 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 
-export const useCamera = () => {
+export const useCamera = (isCameraMode: boolean = true) => {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [isCameraSupported, setIsCameraSupported] = useState<boolean>(true);
   const [isRecording, setIsRecording] = useState<boolean>(false);
@@ -18,8 +18,17 @@ export const useCamera = () => {
   const recordedChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
 
+  // 렌더링 시점에 즉시 동기화하여 비동기 호출 시 stale 상태 방지
+  const isCameraModeRef = useRef<boolean>(isCameraMode);
+  isCameraModeRef.current = isCameraMode;
+
+  const isStoppedRef = useRef<boolean>(false);
+  const requestIdRef = useRef<number>(0);
+
   /** 카메라 스트림 시작 (재호출 시 기존 스트림 정리 후 안전 재연결) */
   const startCamera = useCallback(async () => {
+    isStoppedRef.current = false;
+
     // 이미 활성화된 유효한 스트림이 있는 경우
     if (streamRef.current && streamRef.current.active) {
       if (videoRef.current && videoRef.current.srcObject !== streamRef.current) {
@@ -28,6 +37,8 @@ export const useCamera = () => {
       }
       return true;
     }
+
+    const currentRequestId = ++requestIdRef.current;
 
     try {
       setError(null);
@@ -57,6 +68,12 @@ export const useCamera = () => {
         });
       }
 
+      // 스트림 대기 중 뒤로가기/닫기 등으로 중단된 경우 즉시 하드웨어 트랙 해제
+      if (isStoppedRef.current || currentRequestId !== requestIdRef.current) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        return false;
+      }
+
       streamRef.current = mediaStream;
       setStream(mediaStream);
       setIsCameraSupported(true);
@@ -67,9 +84,11 @@ export const useCamera = () => {
       }
       return true;
     } catch (err: any) {
-      console.warn('카메라 권한 거부 또는 HTTPS 미적용 환경:', err);
-      setIsCameraSupported(false);
-      setError('카메라를 활성화할 수 없습니다.');
+      if (!isStoppedRef.current && currentRequestId === requestIdRef.current) {
+        console.warn('카메라 권한 거부 또는 HTTPS 미적용 환경:', err);
+        setIsCameraSupported(false);
+        setError('카메라를 활성화할 수 없습니다.');
+      }
       return false;
     }
   }, []);
@@ -81,36 +100,21 @@ export const useCamera = () => {
     }
   }, [stream]);
 
-  /**
-   * [핵심 보완] 사용자가 기본 카메라로 전환했다가 돌아왔을 때(브라우저 탭 포커스 복귀 등),
-   * 카메라 스트림이 죽어있다면 자동으로 재연결을 시도합니다.
-   */
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        if (!streamRef.current || !streamRef.current.active) {
-          console.info('[useCamera] 브라우저 포커스 복귀 감지: 카메라 스트림을 재연결합니다.');
-          startCamera();
-        }
-      }
-    };
-
-    window.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleVisibilityChange);
-    return () => {
-      window.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleVisibilityChange);
-    };
-  }, [startCamera]);
-
   /** 카메라 스트림 완전 중단 */
   const stopCamera = useCallback(() => {
+    isStoppedRef.current = true;
+    requestIdRef.current += 1;
+
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
     }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // 이미 중지된 경우 무시
+      }
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -124,9 +128,33 @@ export const useCamera = () => {
     setStream(null);
   }, []);
 
-  // 언마운트 시 트랙 자동 중단
+  /**
+   * [핵심 보완] 기본 카메라로 전환했다가 돌아왔을 때(브라우저 탭 포커스 복귀 등),
+   * 촬영 화면(isCameraModeRef.current === true)일 때만 카메라 스트림을 자동 재연결합니다.
+   */
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && isCameraModeRef.current) {
+        if (!streamRef.current || !streamRef.current.active) {
+          console.info('[useCamera] 브라우저 포커스 복귀 감지: 카메라 스트림을 재연결합니다.');
+          void startCamera();
+        }
+      }
+    };
+
+    window.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleVisibilityChange);
+    };
+  }, [startCamera]);
+
+  // 언마운트 시 대기 중인 요청 무효화 및 트랙 자동 중단
   useEffect(() => {
     return () => {
+      isStoppedRef.current = true;
+      requestIdRef.current += 1;
       if (timerRef.current) window.clearInterval(timerRef.current);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());

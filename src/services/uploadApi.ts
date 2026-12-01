@@ -34,6 +34,8 @@ export interface CompleteUploadResponse {
   uploadedAt: string | null;
 }
 
+const S3_BUCKET_ORIGIN = 'https://moment-link-media-371714429606.s3.ap-northeast-2.amazonaws.com';
+
 export const uploadApi = {
   /**
    * 1. 업로드 준비 (S3 Presigned URL 및 mediaId 발급)
@@ -65,9 +67,16 @@ export const uploadApi = {
     headers: Record<string, string>,
     onProgress: (progress: number) => void
   ): Promise<void> => {
+    // 로컬 개발 환경(스마트폰 Wi-Fi 접속 포함)에서는 S3 CORS 우회를 위해 Vite 프록시를 경유합니다.
+    // 프로덕션 배포 빌드(import.meta.env.DEV === false)에서는 S3 Presigned URL로 직접 전송합니다.
+    const targetUrl =
+      import.meta.env.DEV && url.startsWith(S3_BUCKET_ORIGIN)
+        ? url.replace(S3_BUCKET_ORIGIN, '/s3-proxy')
+        : url;
+
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('PUT', url, true);
+      xhr.open('PUT', targetUrl, true);
 
       Object.entries(headers || {}).forEach(([key, value]) => {
         if (value) {
