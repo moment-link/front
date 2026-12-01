@@ -1,6 +1,6 @@
 /**
  * @file CameraView.tsx
- * @description 모바일 웹 즉석 촬영 뷰파인더 (기본 카메라 복귀 시 무한 로딩 방지용 자동 재시작 마운트 효과 추가)
+ * @description 모바일 웹 즉석 촬영 뷰파인더 (기본 카메라 복귀 시 자동 재시작 + 화면 전환 직후 터치 잔상 오작동 방지)
  */
 
 import React, { useState, useEffect } from 'react';
@@ -15,11 +15,12 @@ interface CameraViewProps {
   queue: UploadQueueItem[];
   videoRef?: RefObject<HTMLVideoElement | null>;
   isStreamReady?: boolean;
+  cameraError?: string | null;
   isRecording?: boolean;
   recordingSeconds?: number;
   nativePhotoInputId?: string;
   nativeVideoInputId?: string;
-  onStartCamera?: () => void; // 추가된 카메라 재시작 콜백
+  onStartCamera?: () => void;
   onBeforeOpenNativeCamera?: () => void;
   onRemoveItem?: (id: string) => void;
   onClose: () => void;
@@ -33,6 +34,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
   queue,
   videoRef,
   isStreamReady = false,
+  cameraError = null,
   isRecording = false,
   recordingSeconds = 0,
   nativePhotoInputId = 'native-photo-camera-input',
@@ -50,9 +52,18 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const [captureMode, setCaptureMode] = useState<'photo' | 'video'>('photo');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
+  // 화면 전환 직후 브라우저의 지연 click(Ghost Click)이 기본 카메라 라벨을 누르는 현상 방지
+  const [isNativeSwitchReady, setIsNativeSwitchReady] = useState(false);
 
   const queueCount = queue.length;
   const latestItem = queueCount > 0 ? queue[queueCount - 1] : null;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setIsNativeSwitchReady(true);
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // 컴포넌트가 렌더링되거나 기본 카메라에서 돌아와 다시 보일 때 스트림이 없으면 강제 재시작
   useEffect(() => {
@@ -119,8 +130,16 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
         {!isStreamReady && (
           <CameraLoadingOverlay>
-            <Spinner />
-            <LoadingText>카메라를 준비하고 있어요...</LoadingText>
+            {cameraError ? (
+              <LoadingText>
+                카메라 권한이 필요해요. 하단의 &apos;기본 카메라로 전환&apos;을 이용해 주세요.
+              </LoadingText>
+            ) : (
+              <>
+                <Spinner />
+                <LoadingText>카메라를 준비하고 있어요...</LoadingText>
+              </>
+            )}
           </CameraLoadingOverlay>
         )}
 
@@ -136,10 +155,16 @@ export const CameraView: React.FC<CameraViewProps> = ({
           <GridCell />
         </GridOverlay>
 
-        <NativeCameraButtonGroup>
+        <NativeCameraButtonGroup $ready={isNativeSwitchReady}>
           <NativeCameraFloatingLabel
             htmlFor={captureMode === 'video' ? nativeVideoInputId : nativePhotoInputId}
-            onClick={() => onBeforeOpenNativeCamera?.()}
+            onClick={(e) => {
+              if (!isNativeSwitchReady) {
+                e.preventDefault();
+                return;
+              }
+              onBeforeOpenNativeCamera?.();
+            }}
           >
             <Icon icon={captureMode === 'video' ? 'Play' : 'Camera'} $size={13} />
             <span>
@@ -201,6 +226,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
           />
 
           <Button
+            type="button"
             $variant="primary"
             $size="medium"
             onClick={onNext}
@@ -249,6 +275,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
             <PreviewActionRow>
               <Button
+                type="button"
                 $variant="secondary"
                 $size="medium"
                 onClick={() => {
@@ -265,6 +292,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
                 선택 삭제
               </Button>
               <Button
+                type="button"
                 $variant="primary"
                 $size="medium"
                 onClick={() => setIsPreviewOpen(false)}
@@ -280,7 +308,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
 };
 
 // ============================================================================
-// 스타일 정의 (기존과 동일)
+// 스타일 정의
 // ============================================================================
 const pulseAnimation = keyframes`
   0%, 100% { opacity: 1; }
@@ -385,6 +413,8 @@ const CameraLoadingOverlay = styled.div`
   position: absolute;
   inset: 0;
   z-index: 4;
+  padding: 0 24px;
+  text-align: center;
   background-color: rgba(22, 24, 38, 0.85);
   display: flex;
   flex-direction: column;
@@ -405,6 +435,7 @@ const Spinner = styled.div`
 const LoadingText = styled.span`
   ${typography.caption}
   color: ${({ theme }) => theme.colors.text2};
+  line-height: 1.5;
 `;
 
 const GridOverlay = styled.div`
@@ -420,7 +451,7 @@ const GridCell = styled.div`
   border: 0.5px solid ${({ theme }) => theme.colors.border};
 `;
 
-const NativeCameraButtonGroup = styled.div`
+const NativeCameraButtonGroup = styled.div<{ $ready: boolean }>`
   position: absolute;
   bottom: 12px;
   left: 12px;
@@ -428,6 +459,7 @@ const NativeCameraButtonGroup = styled.div`
   display: flex;
   flex-direction: column;
   gap: 6px;
+  pointer-events: ${({ $ready }) => ($ready ? 'auto' : 'none')};
 `;
 
 const NativeCameraFloatingLabel = styled.label`
@@ -587,7 +619,7 @@ const PreviewModalCard = styled.div`
 const PreviewHeader = styled.div`
   display: flex;
   align-items: center;
-    justify-content: space-between;
+  justify-content: space-between;
 `;
 
 const PreviewTitle = styled.span`

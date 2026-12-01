@@ -1,3 +1,4 @@
+
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { uploadApi } from '../services/uploadApi';
 
@@ -5,7 +6,7 @@ export interface UploadQueueItem {
   id: string;
   file: File;
   previewUrl: string;
-  capturedAt: string; // ISO 8601 타임스탬프[cite: 1]
+  capturedAt: string; // ISO 8601 타임스탬프
   status: 'ready' | 'uploading' | 'verifying' | 'completed' | 'failed';
   progress: number;
   mediaId?: number;
@@ -16,6 +17,23 @@ export interface UploadQueueItem {
 
 const createIdempotencyKey = (prefix: string) =>
   `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+
+/**
+ * 모바일 갤러리(content:// URI) 임시 읽기 권한 만료 방지를 위해
+ * 파일 선택 직후 바이너리를 메모리로 읽어 독립된 File 객체로 복제합니다.
+ */
+const cloneFileToMemory = async (file: File): Promise<File> => {
+  try {
+    const buffer = await file.arrayBuffer();
+    return new File([buffer], file.name || `media_${Date.now()}.jpg`, {
+      type: file.type || 'image/jpeg',
+      lastModified: file.lastModified || Date.now(),
+    });
+  } catch (err) {
+    console.warn('[useS3Upload] 파일 메모리 복제 실패, 원본 객체 사용:', err);
+    return file;
+  }
+};
 
 /**
  * 파일의 SHA-256 체크섬을 백엔드 규격(원본 32바이트 표준 Base64)으로 계산합니다.
@@ -40,12 +58,14 @@ export const useS3Upload = (eventId: number | string) => {
     queueRef.current = queue;
   }, [queue]);
 
-  /** 대기열 항목 추가 */
-  const addToQueue = useCallback((files: File[]) => {
-    const newItems: UploadQueueItem[] = files.map((file) => ({
+  /** 대기열 항목 추가 (선택 즉시 메모리 복제) */
+  const addToQueue = useCallback(async (files: File[]) => {
+    const clonedFiles = await Promise.all(files.map((file) => cloneFileToMemory(file)));
+
+    const newItems: UploadQueueItem[] = clonedFiles.map((safeFile) => ({
       id: `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-      file,
-      previewUrl: URL.createObjectURL(file),
+      file: safeFile,
+      previewUrl: URL.createObjectURL(safeFile),
       capturedAt: new Date().toISOString(),
       status: 'ready',
       progress: 0,
