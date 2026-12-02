@@ -9,6 +9,7 @@
  * - 실시간 포토월은 주최자 공개 승인(APPROVED)된 사진 중 반응 수 상위 최대 5장을 노출합니다.
  * - PhotoDetailModal에서 발생한 좋아요 등록/취소 결과를 받아 목록 및 포토월 상태와 실시간 동기화합니다.
  * - 우측 상단 닉네임 배지 클릭 시 PATCH /api/v1/participant/{eventId}/me 로 닉네임을 변경하고 목록을 갱신합니다.
+ * - [1학기 시연 제외] 우측 'Moment 카드 ›' 진입 버튼은 2학기 고도화 기능 연동 전까지 주석으로 숨김 처리했습니다.
  */
 
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
@@ -514,7 +515,7 @@ export const EventAlbumPage: React.FC = () => {
         </Button>
       </ActionButtonGrid>
 
-      {/* 4. 정렬 탭(최신순/인기순) + 새로고침 버튼 + 우측 Moment 카드 › 링크 */}
+      {/* 4. 정렬 탭(최신순/인기순) + 새로고침 버튼 */}
       <FilterRow>
         <LeftFilterGroup>
           <TabBox>
@@ -566,12 +567,20 @@ export const EventAlbumPage: React.FC = () => {
           </RefreshButton>
         </LeftFilterGroup>
 
+        {/* ====================================================================
+            [1학기 시연 제외] Moment 카드 페이지 진입 링크 숨김 처리
+            - 사유: 주최자 측 Moment 카드 생성·관리 기능 및 백엔드 연동이 2학기 개발 범위이므로
+                    1학기 배포 시 더미(Mock) 데이터 화면 노출을 방지하기 위해 숨김 처리함.
+            - 복구 방법: 2학기 Moment 카드 기능 완성 후 아래 주석을 해제하여 재활성화.
+           ==================================================================== */}
+        {/*
         <MomentCardLink
           type="button"
           onClick={() => navigate(`/event/${targetEventId}/moments`)}
         >
           <span>Moment 카드 ›</span>
         </MomentCardLink>
+        */}
       </FilterRow>
 
       {/* 5. 3열 정사각형 사진 그리드 */}
@@ -898,6 +907,9 @@ const RefreshSvg = styled.svg<{ $spinning: boolean }>`
   animation: ${({ $spinning }) => ($spinning ? spin : 'none')} 0.7s linear infinite;
 `;
 
+/* ============================================================================
+   [1학기 시연 제외] Moment 카드 진입 버튼 스타일 (2학기 기능 연동 시 주석 해제)
+   ============================================================================
 const MomentCardLink = styled.button`
   background: none;
   border: none;
@@ -906,6 +918,7 @@ const MomentCardLink = styled.button`
   color: ${({ theme }) => theme.colors.accentLine};
   cursor: pointer;
 `;
+*/
 
 const PhotoGrid3Col = styled.div`
   display: grid;

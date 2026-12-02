@@ -1,6 +1,8 @@
 /**
  * @file PhotoUploadPage.tsx
  * @description 참가자 사진·동영상 업로드 페이지 (모바일 기본 카메라 사진/동영상 촬영 파일 수신 완벽 보장)
+ * @note
+ * - [1학기 시연 제외] 'Moment 카드 태그 선택' UI 및 더미 태그(A팀·축구장 등)는 2학기 고도화 기능 연동 전까지 주석으로 숨김 처리했습니다.
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -10,7 +12,8 @@ import { typography } from '../../styles/typography';
 import {
   AppBar,
   Button,
-  Chip,
+  // [1학기 시연 제외] Moment 태그 칩 숨김 처리로 인한 미사용 import 주석 (2학기 태그 선택 복구 시 해제)
+  // Chip,
   Icon,
   IconButton,
   Modal,
@@ -20,7 +23,13 @@ import { CameraView } from '../../components/participant/CameraView';
 import { useCamera } from '../../hooks/useCamera';
 import { useS3Upload } from '../../hooks/useS3Upload';
 
-const MOMENT_TAGS = ['A팀 · 축구장', 'B팀 · 강당', 'C팀 · 식당'];
+// ============================================================================
+// [1학기 시연 제외] 태그별 Moment 카드 선택용 더미 상수 숨김 처리
+// - 사유: 주최자 태그 생성 및 업로드 API의 momentTag 연동은 2학기 개발 범위임.
+// - 복구 방법: 2학기 태그별 Moment 카드 API 연동 시 주석 해제 후 서버 태그 목록으로 교체.
+// ============================================================================
+// const MOMENT_TAGS = ['A팀 · 축구장', 'B팀 · 강당', 'C팀 · 식당'];
+
 const NATIVE_PHOTO_INPUT_ID = 'native-photo-camera-input';
 const NATIVE_VIDEO_INPUT_ID = 'native-video-camera-input';
 
@@ -71,7 +80,10 @@ export const PhotoUploadPage: React.FC = () => {
   const [isCameraMode, setIsCameraMode] = useState<boolean>(
     () => searchParams.get('mode') === 'camera'
   );
-  const [selectedTag, setSelectedTag] = useState<string>(MOMENT_TAGS[0]);
+
+  // [1학기 시연 제외] Moment 카드 태그 선택 상태 (2학기 태그 선택 기능 복구 시 주석 해제)
+  // const [selectedTag, setSelectedTag] = useState<string>(MOMENT_TAGS[0]);
+
   const [uploadStarted, setUploadStarted] = useState<boolean>(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState<boolean>(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -329,6 +341,13 @@ export const PhotoUploadPage: React.FC = () => {
               </ProgressListCard>
             )}
 
+            {/* ================================================================
+                [1학기 시연 제외] Moment 카드 태그 선택 UI 영역 숨김 처리
+                - 사유: 현재 하드코딩된 더미 태그(A팀·축구장 등)만 표시되며 실제 서버 전송
+                        데이터와 연동되지 않으므로, 1학기 시연 혼선을 막기 위해 화면에서 숨김.
+                - 복구 방법: 2학기 주최자 태그별 Moment 카드 기능 구현 후 주석 해제하여 연동.
+               ================================================================ */}
+            {/*
             <TagSection>
               <SectionLabel>Moment 카드 태그 선택</SectionLabel>
               <TagChipRow>
@@ -345,6 +364,7 @@ export const PhotoUploadPage: React.FC = () => {
                 태그별로 설정된 행사에서만 보여요. 세션별 행사는 촬영시각으로 자동 분류돼요.
               </TagHelperText>
             </TagSection>
+            */}
 
             <LegalNoticeCard>
               <NoticeTitle>
@@ -626,6 +646,9 @@ const StatusText = styled.span<{ $status: string }>`
       : theme.colors.text2};
 `;
 
+/* ============================================================================
+   [1학기 시연 제외] Moment 카드 태그 선택 섹션 스타일 (2학기 기능 연동 시 주석 해제)
+   ============================================================================
 const TagSection = styled.div`
   display: flex;
   flex-direction: column;
@@ -644,6 +667,7 @@ const TagHelperText = styled.p`
   line-height: 1.45;
   margin: 0;
 `;
+*/
 
 const LegalNoticeCard = styled.div`
   padding: 12px 14px;
