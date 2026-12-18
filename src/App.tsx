@@ -27,8 +27,8 @@ export const App: React.FC = () => {
       <GlobalStyle />
       <Router>
         <Routes>
-          {/* 기본 루트 진입 시 시연용 이벤트 입장 페이지로 리다이렉트 */}
-          <Route path="/" element={<Navigate to="/event/fkYi8kQ8T53UzB7X7TLQKsUohTktW9gKSJxhrKHIm-E/join" replace />} />
+          {/* 기본 루트 진입 시 주최자 로그인 화면으로 리다이렉트 */}
+          <Route path="/" element={<Navigate to="/host/login" replace />} />
 
           {/* P-01. 참가자 행사 입장 (QR/공유링크 진입 - accessKey 사용) */}
           <Route path="/event/:shareKey/join" element={<EventJoinPage />} />
@@ -77,7 +77,7 @@ export const App: React.FC = () => {
           </Route>
           
           {/* 와일드카드 처리 */}
-          <Route path="*" element={<Navigate to="/event/fkYi8kQ8T53UzB7X7TLQKsUohTktW9gKSJxhrKHIm-E/join" replace />} />
+          <Route path="*" element={<Navigate to="/host/login" replace />} />
         </Routes>
       </Router>
     </ThemeProvider>
